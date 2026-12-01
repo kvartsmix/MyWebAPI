@@ -1,6 +1,7 @@
 ﻿using AutoMapper;
 using MyWebAPI.Dtos;
 using MyWebAPI.Models;
+using MyWebAPI.Notifications;
 using MyWebAPI.Repositories;
 
 namespace MyWebAPI.Services;
@@ -10,17 +11,20 @@ public class StorageLeaseContractService : IStorageLeaseContractService
     private readonly IStorageLeaseContractRepository _contractRepository;
     private readonly IStorageBoxRepository _boxRepository;
     private readonly IStorageTenantRepository _tenantRepository;
+    private readonly IPaymentNotificationFactory _notificationFactory;
     private readonly IMapper _mapper;
 
     public StorageLeaseContractService(
-        IStorageLeaseContractRepository contractRepository,
-        IStorageBoxRepository boxRepository,
-        IStorageTenantRepository tenantRepository,
-        IMapper mapper)
+     IStorageLeaseContractRepository contractRepository,
+     IStorageBoxRepository boxRepository,
+     IStorageTenantRepository tenantRepository,
+     IPaymentNotificationFactory notificationFactory,
+     IMapper mapper)
     {
         _contractRepository = contractRepository;
         _boxRepository = boxRepository;
         _tenantRepository = tenantRepository;
+        _notificationFactory = notificationFactory;
         _mapper = mapper;
     }
 
@@ -121,17 +125,8 @@ public class StorageLeaseContractService : IStorageLeaseContractService
     public async Task<string> GetPaymentNotificationAsync(string id)
     {
         var contract = await GetEntityByIdAsync(id);
-        int daysRemaining = (contract.NextPaymentDueDate - DateTime.UtcNow).Days;
-
-        if (contract.IsInvoice())
-        {
-            if (daysRemaining < 0)
-                return $"Оплата прострочена вже {-daysRemaining} днів.";
-
-            return $"Нагадування про сплату. До наступного платежу залишилося днів: {daysRemaining}. Будь ласка, сплатіть вчасно, інакше доступ до боксу буде заблоковано.";
-        }
-
-        return $"Договір активний. До наступного платежу залишилося днів: {daysRemaining}.";
+        var notification = _notificationFactory.Create(contract);
+        return notification.GetMessage(contract);
     }
 
     public async Task<StorageLeaseContractResponseDto> CheckOverdueAndSuspendAsync(string id)

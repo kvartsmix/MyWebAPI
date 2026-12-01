@@ -8,12 +8,16 @@ using MongoDB.Driver;
 using MyWebAPI.Helpers;
 using MyWebAPI.Repositories;
 using MyWebAPI.Services;
+using MyWebAPI.Notifications;
 
 var builder = WebApplication.CreateBuilder(args);
 
 var connectionString = "mongodb+srv://dentertop224_db_user:KNtD0AuJK7Ck9Cmw@lw4.lpeukwv.mongodb.net/";
 builder.Services.AddSingleton<IMongoClient>(new MongoClient(connectionString));
-
+builder.Services.AddSingleton<IPaymentNotification, ActiveContractNotification>();
+builder.Services.AddSingleton<IPaymentNotification, ReminderNotification>();
+builder.Services.AddSingleton<IPaymentNotification, OverdueNotification>();
+builder.Services.AddSingleton<IPaymentNotificationFactory, PaymentNotificationFactory>();
 builder.Services.AddSingleton<IPasswordHasher, PasswordHasher>();
 builder.Services.AddSingleton<JwtTokenGenerator>();
 
