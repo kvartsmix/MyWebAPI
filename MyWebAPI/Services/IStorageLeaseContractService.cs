@@ -1,5 +1,6 @@
 ﻿using MyWebAPI.Dtos;
 using MyWebAPI.Models;
+using MyWebAPI.Notifications;
 
 namespace MyWebAPI.Services;
 
@@ -14,5 +15,6 @@ public interface IStorageLeaseContractService
     Task<StorageLeaseContractResponseDto> CloseContractAsync(string id);
     Task<StorageLeaseContractResponseDto> UpdateContractAsync(string id, StorageLeaseContractCreateDto dto);
     Task<StorageLeaseContractResponseDto> PatchContractAsync(string id, StorageLeaseContractPatchDto dto);
+    Task<string> SendPaymentNotificationAsync(string id, NotificationChannel channel);
     Task DeleteContractAsync(string id);
 }

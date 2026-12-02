@@ -2,6 +2,7 @@
 using Microsoft.AspNetCore.Mvc;
 using MyWebAPI.Dtos;
 using MyWebAPI.Models;
+using MyWebAPI.Notifications;
 using MyWebAPI.Services;
 
 namespace MyWebAPI.Controllers;
@@ -70,4 +71,9 @@ public class StorageLeaseContractController : ControllerBase
         await _contractService.DeleteContractAsync(id);
         return NoContent();
     }
+    [HttpPost("{id}/send-notification")]
+    [Authorize(Roles = $"{nameof(Roles.Admin)},{nameof(Roles.User)}")]
+    public async Task<ActionResult<string>> SendNotification(
+    string id, [FromQuery] NotificationChannel channel = NotificationChannel.Console) =>
+    Ok(await _contractService.SendPaymentNotificationAsync(id, channel));
 }

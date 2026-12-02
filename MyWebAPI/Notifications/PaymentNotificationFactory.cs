@@ -4,34 +4,19 @@ namespace MyWebAPI.Notifications;
 
 public interface IPaymentNotificationFactory
 {
-    IPaymentNotification Create(StorageLeaseContract contract);
+    PaymentNotification Create(StorageLeaseContract contract, INotificationSender sender);
 }
 
 public class PaymentNotificationFactory : IPaymentNotificationFactory
 {
-    private readonly IEnumerable<IPaymentNotification> _notifications;
-
-    public PaymentNotificationFactory(IEnumerable<IPaymentNotification> notifications)
-    {
-        _notifications = notifications;
-    }
-
-    public IPaymentNotification Create(StorageLeaseContract contract)
-    {
-        var type = DetermineType(contract);
-
-        return _notifications.FirstOrDefault(n => n.Type == type)
-            ?? throw new InvalidOperationException($"Сповіщення типу '{type}' не зареєстроване.");
-    }
-
-    private static PaymentNotificationType DetermineType(StorageLeaseContract contract)
+    public PaymentNotification Create(StorageLeaseContract contract, INotificationSender sender)
     {
         if (!contract.IsInvoice())
-            return PaymentNotificationType.Active;
+            return new ActiveContractNotification(sender);
 
         int daysRemaining = (contract.NextPaymentDueDate - DateTime.UtcNow).Days;
         return daysRemaining < 0
-            ? PaymentNotificationType.Overdue
-            : PaymentNotificationType.Reminder;
+            ? new OverdueNotification(sender)
+            : new ReminderNotification(sender);
     }
 }

@@ -12,20 +12,23 @@ public class StorageLeaseContractService : IStorageLeaseContractService
     private readonly IStorageBoxRepository _boxRepository;
     private readonly IStorageTenantRepository _tenantRepository;
     private readonly IPaymentNotificationFactory _notificationFactory;
+    private readonly INotificationSenderProvider _senderProvider;
     private readonly IMapper _mapper;
 
     public StorageLeaseContractService(
-     IStorageLeaseContractRepository contractRepository,
-     IStorageBoxRepository boxRepository,
-     IStorageTenantRepository tenantRepository,
-     IPaymentNotificationFactory notificationFactory,
-     IMapper mapper)
+       IStorageLeaseContractRepository contractRepository,
+       IStorageBoxRepository boxRepository,
+       IStorageTenantRepository tenantRepository,
+       IPaymentNotificationFactory notificationFactory,
+       INotificationSenderProvider senderProvider,
+       IMapper mapper)
     {
         _contractRepository = contractRepository;
         _boxRepository = boxRepository;
         _tenantRepository = tenantRepository;
         _notificationFactory = notificationFactory;
         _mapper = mapper;
+        _senderProvider = senderProvider;
     }
 
     public async Task<IReadOnlyList<StorageLeaseContractResponseDto>> GetAllAsync(int? count = null)
@@ -125,9 +128,23 @@ public class StorageLeaseContractService : IStorageLeaseContractService
     public async Task<string> GetPaymentNotificationAsync(string id)
     {
         var contract = await GetEntityByIdAsync(id);
-        var notification = _notificationFactory.Create(contract);
-        return notification.GetMessage(contract);
+        var sender = _senderProvider.Get(NotificationChannel.Console);
+        return _notificationFactory.Create(contract, sender).BuildMessage(contract);
     }
+
+    public async Task<string> SendPaymentNotificationAsync(string id, NotificationChannel channel)
+    {
+        var contract = await GetEntityByIdAsync(id);
+
+        var tenant = await _tenantRepository.GetByIdAsync(contract.StorageTenantId);
+        if (tenant == null)
+            throw new KeyNotFoundException($"Орендаря з ID {contract.StorageTenantId} не знайдено.");
+
+        var sender = _senderProvider.Get(channel);
+        var notification = _notificationFactory.Create(contract, sender);
+        return await notification.NotifyAsync(contract, tenant);
+    }
+
 
     public async Task<StorageLeaseContractResponseDto> CheckOverdueAndSuspendAsync(string id)
     {
