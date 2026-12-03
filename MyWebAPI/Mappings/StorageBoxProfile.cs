@@ -16,5 +16,9 @@ public class StorageBoxProfile : Profile
 		CreateMap<StorageBoxCreateDto, StorageBox>();
 		CreateMap<StorageBoxPatchDto, StorageBoxDocument>()
 			.ForAllMembers(opts => opts.Condition((src, dest, srcMember) => srcMember != null));
-	}
+
+        CreateMap<StorageBox, PriceCalculationResponseDto>()
+    .ForMember(d => d.StorageBoxId, o => o.MapFrom(s => s.Id))
+    .ForMember(d => d.BasePrice, o => o.MapFrom(s => s.MonthlyPrice));
+    }
 }

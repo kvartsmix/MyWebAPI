@@ -2,6 +2,7 @@
 using MyWebAPI.Dtos;
 using MyWebAPI.Models;
 using MyWebAPI.Notifications;
+using MyWebAPI.Pricing;
 using MyWebAPI.Repositories;
 
 namespace MyWebAPI.Services;
@@ -16,19 +17,19 @@ public class StorageLeaseContractService : IStorageLeaseContractService
     private readonly IMapper _mapper;
 
     public StorageLeaseContractService(
-       IStorageLeaseContractRepository contractRepository,
-       IStorageBoxRepository boxRepository,
-       IStorageTenantRepository tenantRepository,
-       IPaymentNotificationFactory notificationFactory,
-       INotificationSenderProvider senderProvider,
-       IMapper mapper)
+        IStorageLeaseContractRepository contractRepository,
+        IStorageBoxRepository boxRepository,
+        IStorageTenantRepository tenantRepository,
+        IPaymentNotificationFactory notificationFactory,
+        INotificationSenderProvider senderProvider,
+        IMapper mapper)
     {
         _contractRepository = contractRepository;
         _boxRepository = boxRepository;
         _tenantRepository = tenantRepository;
         _notificationFactory = notificationFactory;
-        _mapper = mapper;
         _senderProvider = senderProvider;
+        _mapper = mapper;
     }
 
     public async Task<IReadOnlyList<StorageLeaseContractResponseDto>> GetAllAsync(int? count = null)
@@ -66,7 +67,7 @@ public class StorageLeaseContractService : IStorageLeaseContractService
         if (tenant.HasDebt)
             throw new InvalidOperationException("Орендар має заборгованість і не може бронювати бокс.");
 
-        decimal monthlyRate = dto.DurationDays >= 180 ? box.MonthlyPrice * 0.9m : box.MonthlyPrice;
+        decimal monthlyRate = CalculateRate(box, dto.DurationDays);
 
         var newContract = new StorageLeaseContract
         {
@@ -145,6 +146,25 @@ public class StorageLeaseContractService : IStorageLeaseContractService
         return await notification.NotifyAsync(contract, tenant);
     }
 
+    public async Task<PriceCalculationResponseDto> CalculatePriceAsync(string boxId, int durationDays, string? promoCode)
+    {
+        if (durationDays < 30 || durationDays > 3650)
+            throw new ArgumentException("Термін оренди повинен бути від 30 до 3650 днів.");
+
+        var box = await _boxRepository.GetByIdAsync(boxId);
+        if (box == null)
+            throw new KeyNotFoundException($"Бокс із ID {boxId} не знайдено.");
+
+        var pricing = new PricingContext();
+        pricing.ApplyPromo(promoCode, durationDays);
+
+        var result = _mapper.Map<PriceCalculationResponseDto>(box);
+        result.DurationDays = durationDays;
+        result.PromoCode = promoCode;
+        result.MonthlyRate = pricing.GetMonthlyRate(box, durationDays);
+        result.Strategy = pricing.StrategyName;
+        return result;
+    }
 
     public async Task<StorageLeaseContractResponseDto> CheckOverdueAndSuspendAsync(string id)
     {
@@ -205,7 +225,7 @@ public class StorageLeaseContractService : IStorageLeaseContractService
         contract.StorageBoxId = dto.StorageBoxId;
         contract.StorageTenantId = dto.StorageTenantId;
         contract.DurationDays = dto.DurationDays;
-        contract.MonthlyRate = dto.DurationDays >= 180 ? newBox.MonthlyPrice * 0.9m : newBox.MonthlyPrice;
+        contract.MonthlyRate = CalculateRate(newBox, dto.DurationDays);
         contract.DepositAmount = contract.MonthlyRate;
 
         await _contractRepository.ReplaceAsync(id, contract);
@@ -250,7 +270,7 @@ public class StorageLeaseContractService : IStorageLeaseContractService
             var currentBox = await _boxRepository.GetByIdAsync(contract.StorageBoxId);
             if (currentBox != null)
             {
-                contract.MonthlyRate = contract.DurationDays >= 180 ? currentBox.MonthlyPrice * 0.9m : currentBox.MonthlyPrice;
+                contract.MonthlyRate = CalculateRate(currentBox, contract.DurationDays);
                 contract.DepositAmount = contract.MonthlyRate;
             }
         }
@@ -275,6 +295,13 @@ public class StorageLeaseContractService : IStorageLeaseContractService
         }
 
         await _contractRepository.DeleteAsync(id);
+    }
+
+    private static decimal CalculateRate(StorageBox box, int durationDays, string? promoCode = null)
+    {
+        var pricing = new PricingContext();
+        pricing.ApplyPromo(promoCode, durationDays);
+        return pricing.GetMonthlyRate(box, durationDays);
     }
 
     private async Task<StorageLeaseContract> GetEntityByIdAsync(string id)

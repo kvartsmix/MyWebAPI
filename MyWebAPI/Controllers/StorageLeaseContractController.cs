@@ -71,6 +71,7 @@ public class StorageLeaseContractController : ControllerBase
         await _contractService.DeleteContractAsync(id);
         return NoContent();
     }
+
     [HttpPost("{id}/send-notification")]
     [Authorize(Roles = $"{nameof(Roles.Admin)},{nameof(Roles.User)}")]
     public async Task<ActionResult<string>> SendNotification(
