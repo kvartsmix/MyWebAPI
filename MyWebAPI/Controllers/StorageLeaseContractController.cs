@@ -77,4 +77,10 @@ public class StorageLeaseContractController : ControllerBase
     public async Task<ActionResult<string>> SendNotification(
     string id, [FromQuery] NotificationChannel channel = NotificationChannel.Console) =>
     Ok(await _contractService.SendPaymentNotificationAsync(id, channel));
+
+    [HttpGet("calculate-price")]
+    [Authorize(Roles = $"{nameof(Roles.Admin)},{nameof(Roles.User)}")]
+    public async Task<ActionResult<PriceCalculationResponseDto>> CalculatePrice(
+    [FromQuery] string boxId, [FromQuery] int durationDays, [FromQuery] string? promoCode) =>
+    Ok(await _contractService.CalculatePriceAsync(boxId, durationDays, promoCode));
 }
