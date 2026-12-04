@@ -2,7 +2,6 @@
 
 namespace MyWebAPI.Pricing;
 
-// Вибір стратегії за промокодом або терміном оренди
 public static class PricingResolver
 {
     private const decimal SalePercent = 15m;
@@ -19,7 +18,6 @@ public static class PricingResolver
     };
 }
 
-// Context
 public class PricingContext
 {
     private IPricingStrategy _strategy = new NoDiscountStrategy();

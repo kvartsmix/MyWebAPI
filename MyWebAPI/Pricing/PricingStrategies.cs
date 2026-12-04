@@ -12,7 +12,6 @@ public class NoDiscountStrategy : IPricingStrategy
     public decimal Apply(StorageBox box, int durationDays) => box.MonthlyPrice;
 }
 
-// Знижка за довгий термін (стара логіка: 10% від 180 днів)
 public class LongTermDiscountStrategy : IPricingStrategy
 {
     private const decimal Percent = 10m;
